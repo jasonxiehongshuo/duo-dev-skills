@@ -1,0 +1,4 @@
+interface:
+  display_name: "Duo Dev 双人协作"
+  short_description: "在已有项目中规划双人分工、核对接口契约、检查越界改动并交叉验收"
+  default_prompt: "使用 $duo-dev 分析当前仓库，给出两人的任务分工和第一次联调方案。"
