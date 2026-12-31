@@ -1,6 +1,56 @@
-# Duo Dev 2.0 双人 AI 协作使用手册
+# Duo Dev
 
-Duo Dev 让两位开发者在不同电脑上使用 Codex，共用 GitHub 的任务、文件预约和交接记录。比如 A 已领取 `src/search/`，B 申请 `src/search/query.py` 时会看到冲突的任务号和负责人。B 仍可在 `src/answer/` 里独立开发。
+**两个人，各用一个 Codex，共享一份 GitHub 任务进度。**
+
+[![Tests](https://github.com/jasonxiehongshuo/duo-dev-skills/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jasonxiehongshuo/duo-dev-skills/actions/workflows/tests.yml)
+[![Release](https://img.shields.io/github/v/release/jasonxiehongshuo/duo-dev-skills?label=release)](https://github.com/jasonxiehongshuo/duo-dev-skills/releases/latest)
+[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB)](#安装与升级)
+[![License: MIT](https://img.shields.io/badge/license-MIT-238636)](LICENSE)
+
+A 负责检索，B 负责回答。两个人的 AI 都想改 `search/index.py`。谁先动手，另一人怎么知道？
+
+Duo Dev 将 Issue 里的路径变成一份两台电脑都能检查的预约记录。领取时发现重叠，开发时检查本地改动，提 PR 时由 GitHub Actions 再检查一次。适合在同一仓库协作、愿意互相审查的两位开发者。无需额外部署服务。
+
+[安装](#安装与升级) · [项目初始化](#初始化) · [完整实战](#第一次合作) · [实测与限制](#实测与限制) · [贡献](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
+
+## 先看一次冲突
+
+在已初始化的项目中，A 领取 #1 的 `search/`，B 同时领取 #2 的 `answer/`。两个任务都能开始。B 再尝试领取 #3 的 `search/index.py`，终端会显示类似结果：
+
+~~~console
+$ python duo.py claim 3
+Duo stopped: Blocked by #1 @alice ['search/']
+~~~
+
+B 可以继续做 #2，或者与 A 商量如何拆分 #1。双方都不需要把整段聊天发给对方。
+
+| 操作 | 由谁完成 | 对方会看到什么 |
+|---|---|---|
+| 领取 | 开发者通过 Codex 或 CLI 申请 | 预约人、分支名、可写路径和冲突 |
+| 开发 | 开发者主动发布进度并推送代码 | 最新进度与远端提交，未推送内容仍留在本机 |
+| 交付 | 另一人复核 PR，Actions 校验范围 | PR 状态、检查结果和可复现的测试证据 |
+| 结案 | 验收后关闭 Issue 并释放 | 依赖任务解除阻塞，目录可再次领取 |
+
+## 快速开始
+
+1. **两人各安装一次**，把下面的消息发给 Codex。已安装过旧版请先看[升级说明](#安装与升级)。
+
+   ~~~text
+   请用 $skill-installer 安装 https://github.com/jasonxiehongshuo/duo-dev-skills/tree/v2.0.0/skills/duo-dev
+   ~~~
+
+2. **一人初始化一次**，在你们自己的项目根目录发出 `$duo-dev init 只创建共享预约分支`。如需 PR 检查或自动标签，请按[初始化](#初始化)选择对应模式。
+3. **创建一个 Issue**，把下方完整内容复制到正文，替换路径。保存后两人各发一次 `$duo-dev sync`，确认看见同一任务。
+
+   ~~~~markdown
+   ```duo
+   {"paths":["src/search/","tests/search/"],"blocked_by":[]}
+   ```
+   ~~~~
+
+4. **由一人领取**，例如 `$duo-dev claim 5`。另一人再次 `$duo-dev sync`，核对预约人和范围。数字换成实际 Issue 编号。
+
+## 使用手册
 
 **第一次使用**　[安装与升级](#安装与升级) → [准备项目](#准备项目) → [初始化](#初始化) → [第一次合作](#第一次合作) → [交叉审查与合并](#交叉审查与合并) → [验收与释放](#验收与释放)
 
@@ -369,6 +419,26 @@ python $D sync
 
 启用 Duo board 后，工作流在 Duo scope 完成时、按计划每小时两次或手动触发时刷新标签。调度可能延迟。标签有 `ready`、`assigned`、`claimed`、`working`、`blocked`、`review`、`integrated` 和 `attention`，统一带 `duo:` 前缀。`integrated` 表示已合并，仍需确认验收。
 
+## 实测与限制
+
+在一个独立的 GitHub 私有仓库中，用同一账号的两个独立克隆跑过 v2.0.0。测试使用真实的 Git 推送、Issues、PR 和 Actions。以下是这次运行的结果，**没有验证两个不同账号之间的审批权限**。
+
+| 测试 | 结果 |
+|---|---|
+| 两个克隆并发申请不同目录 | 两份预约都保留，B 从 `sync` 读到了 A 发布的进度 |
+| B 申请 A 已预约目录中的单个文件 | 领取被拒绝，提示冲突任务和预约人 |
+| 前置 Issue 尚未完成时领取联调任务 | 被拒绝。前置任务完成关闭并释放后可领取 |
+| B 在本地新建越界文件，再故意提交一次越界修改 | 本地检查和 PR 检查分别报告了具体路径。撤销越界提交并更新基线后检查通过 |
+| 两边互相检出对方提交，先合入检索、再合入回答 | 最新组合版本通过来源引用和空结果两条用例 |
+
+**排查时按这个顺序判断**
+
+1. **看预约，再看标签。** 实测中，前置任务释放后，联调任务仍短暂显示 `duo:blocked`，此时领取已经成功。先执行 `sync`。如需立即刷新标签，运行 `python $D board`。已关闭且已释放的 Issue 不再刷新，可能保留旧标签。
+2. **看 PR 具体检查结果。** 即使范围检查失败，任务仍可能显示 `duo:review`。它只表示已有待审查 PR。要阻止失败的 PR 合并，请由仓库管理员启用必需检查。
+3. **看实际验收证据。** 预约检查只能比对路径。两个实现即使都没越界，也可能对返回字段或错误处理有不同理解。至少从对方的干净工作目录跑一次真实组合测试。
+
+[预约协议与异常恢复](skills/duo-dev/references/github.md) · [公开仓库的自动化测试记录](https://github.com/jasonxiehongshuo/duo-dev-skills/actions/workflows/tests.yml)
+
 ## 常见问题
 
 | 现象 | 处理方式 |
@@ -389,3 +459,11 @@ python $D sync
 - [技能指令](skills/duo-dev/SKILL.md) · [协调脚本](skills/duo-dev/scripts/duo.py) · [离线范围检查](skills/duo-dev/scripts/check_scope.py) · [工作流模板](skills/duo-dev/assets/)
 - 维护者可在**技能源码仓库**根目录使用 Python 3.11+ 运行 `python -B -m unittest -v`。测试使用两个独立克隆和临时 Git 远端，模拟 Issue 与 PR 响应，不创建真实任务。
 - 本项目借鉴 [Matt Pocock Skills](https://github.com/mattpocock/skills) 的需求讨论、任务拆分和测试反馈方法，可独立使用。
+
+## 参与项目
+
+遇到误判时，欢迎提交[可复现的 Issue](https://github.com/jasonxiehongshuo/duo-dev-skills/issues/new)。请先移除令牌、私有地址和业务数据。想改进命令、文档或测试，请阅读[贡献指南](CONTRIBUTING.md)。
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE)。允许使用、修改、商用及再分发。分发软件副本或实质性部分时请保留版权和许可声明。完整条款以 LICENSE 为准。
