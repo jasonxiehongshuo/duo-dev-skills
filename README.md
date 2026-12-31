@@ -1,89 +1,125 @@
-# Duo Dev · 双人 AI 协作开发
+# Duo Dev 2.0 · 两个人、两台电脑、一个任务列表
 
-两个开发者，各自使用 AI，在一个项目里交付两项核心成果。用一个 `$duo-dev` 入口明确谁改哪里、两个模块如何对接、谁负责验收。
+在同一个 GitHub 项目里，两位开发者各自使用 Codex。A 领取 `src/search/` 后，B 再申请 `src/search/query.py` 会看到占用人和任务号。B 仍可并行开发 `src/answer/`。两边通过 GitHub 同步已发布的进度，无需额外服务器。
 
-适合从零开始分工，也适合把独立开发的模块接入老师或团队的已有系统。借鉴 [Matt Pocock Skills](https://github.com/mattpocock/skills) 的需求讨论、规格、垂直切片和测试反馈方法。可独立使用，无需安装上游技能。
+[安装与升级](#安装与升级) · [第一次合作](#第一次合作) · [命令表](#命令表) · [预约细则与恢复](skills/duo-dev/references/github.md)
 
-## 在 Codex 中安装
+## 安装与升级
 
-两人分别在自己的 Codex 中发送下面这句话，安装完成后重启 Codex。若已安装，直接使用。更新时指定新版本，并保留自己的本地修改。
+两台电脑各安装一次。需要 Python 3.9+、Git，以及支持 `gh api --paginate --slurp` 的 GitHub CLI。两人使用各自的 GitHub 账号，拥有同一项目的写权限。Git 推送账号和本机 gh 登录账号应一致。
+
+**在 Codex 中发送**
 
 ~~~text
-请用 $skill-installer 安装 https://github.com/jasonxiehongshuo/duo-dev-skills/tree/v1.0.0/skills/duo-dev
+请用 $skill-installer 安装 https://github.com/jasonxiehongshuo/duo-dev-skills/tree/v2.0.0/skills/duo-dev
+若已有 v1，请先把旧目录备份到技能发现路径之外，保留本地改动，再安装并验证新版。
 ~~~
 
-也可以在用户目录手动安装。以下 PowerShell 命令适用于默认目录，首次安装时运行。已有同名目录会停止。
+重新打开 Codex 会话。也可以从 [v2.0.0 源码](https://github.com/jasonxiehongshuo/duo-dev-skills/archive/refs/tags/v2.0.0.zip) 解压，将整个 `skills/duo-dev` 目录复制到 `$CODEX_HOME/skills/`，默认是 `~/.codex/skills/`。不能只复制 SKILL.md。
+
+**进入你们实际开发的项目根目录**，两边分别检查以下命令。没有登录时先运行 `gh auth login`。
 
 ~~~powershell
-$dest = Join-Path $HOME '.codex/skills/duo-dev'
-if (Test-Path $dest) { throw '已安装，请先核对版本' }
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
-git clone --depth 1 --branch v1.0.0 https://github.com/jasonxiehongshuo/duo-dev-skills.git $tmp
-if ($LASTEXITCODE -ne 0) { throw '下载失败' }
-New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
-Copy-Item -Recurse -LiteralPath (Join-Path $tmp 'skills/duo-dev') -Destination $dest
+gh auth status
+gh api user --jq .login
+git remote -v
+$D = "$HOME/.codex/skills/duo-dev/scripts/duo.py"
+python $D --help
 ~~~
+
+示例使用 Windows PowerShell 的默认安装路径。macOS / Linux 可先设 `D="$HOME/.codex/skills/duo-dev/scripts/duo.py"` 再运行 `python3 "$D" sync`。自定义了 CODEX_HOME 时相应替换。
 
 ## 第一次合作
 
-在**你们要开发的项目**中打开 Codex。下面是可直接发送给 Codex 的消息，英文阶段名只是提示词的一部分。将 A、B、任务号和分支名替换为实际值。
+### 1 · 一个人初始化
 
-**1 · 两人共同规划。** 一人主持，另一人核对。在同一个会话里生成一份方案。
-
-~~~text
-$duo-dev plan 我们要把知识库问答接入老师的应用。A 负责检索，B 负责回答和引用。先只读检查原入口和现有测试，给出共同基线、两人的验收样例、任务依赖和第一次真实联调计划。列出不能并行写入的文件。
-~~~
-
-**2 · 确认契约并共享。** 双方确认后，将规格、接口和任务卡放到双方都能读取的仓库或任务系统。确保另一台电脑能看到同一版本。
+使用已有提交、启用 Issues 的 GitHub.com 仓库。两人各自克隆同一仓库，origin 的拉取和推送地址一致。先确认没有其他用途的 duo-state 分支。
 
 ~~~text
-$duo-dev contract 根据刚才的计划，把已确认的检索接口、空结果与超时行为、模拟和真实实现共用的测试样例写入项目文档，并生成独立任务卡。标记未决问题，不改业务代码。
+$duo-dev init 在当前项目初始化双人预约，启用 PR 范围检查和自动标签，生成文件后列出差异。
 ~~~
 
-**3 · 各自开工。** 例如 01 契约已合并，02 模拟接入与 03 真实检索没有写入交集。各自在自己的工作目录和任务分支发送一条消息。
+对应命令为 `python $D init --board`。按需要选择一种模式。
 
-~~~text
-$duo-dev work 我是 A，只实现任务 03。先检查基线和任务授权范围，完成后执行测试和越界检查，给 B 写交接记录。
-~~~
+| 模式 | 对项目的影响 |
+|---|---|
+| `init` | 只在远端创建独立的 duo-state 分支。两台电脑已可同步和预约 |
+| `init --ci` | 额外在本地生成 Issue 模板、检查器和 PR 范围检查工作流 |
+| `init --board` | 包含 --ci，额外生成同步 Issue 状态标签的工作流，需允许 Actions 写 Issues |
 
-~~~text
-$duo-dev work 我是 B，只实现任务 02。用模拟检索打通原入口。不要改 A 的模块或双方已确认的字段。
-~~~
+选择后两种时，先审查生成的 `.github/duo/duo.py`、`.github/ISSUE_TEMPLATE/duo-task.md` 和 `.github/workflows/duo-*.yml`，按项目流程合入默认分支。另一人再同步默认分支。初始化不会自动提交这些文件或配置分支保护。首次安装 PR 的目标分支还没有检查器时会显示跳过提示。
 
-**4 · 交换审查。** A 审 B，B 审 A。给出真实分支或 PR 链接。
+**适用范围**　PR 工作流要求所有接受校验的 PR 来自同仓库的 `duo/<Issue编号>` 分支，作者为预约人。若项目还接受外部贡献、机器人或其他分支命名，先用基础模式，按项目约定调整工作流。
 
-~~~text
-$duo-dev review 我是 B，请只读审查 A 的 feat/03-retrieval 相对 origin/main 的变化。重点检查空结果、排序方向和超时，给出可复现的阻塞问题。
-~~~
+### 2 · 把任务发布到项目 Issues
 
-**5 · 在最新组合版本上验收。** 每轮轮换负责人。
+在 Codex 中先执行 `$duo-dev plan` 和 `$duo-dev contract` 确定接口和分工。使用 [任务模板](skills/duo-dev/assets/duo-task.md) 创建两张 Issue。每张正文里只放一个完整的 duo 代码块。以下编号为示例，实际以 GitHub 返回为准。
 
-~~~text
-$duo-dev integrate 任务 02 已合入，请核对任务 03 与最新目标分支组合后的原入口、真实检索和失败场景。列出审批证据、未验证项和回退方式，先不要合并。
-~~~
+**#5 实现检索**，A 负责用真实文档返回带来源的结果。
 
-## 只读 Git 范围检查
+```duo
+{"paths":["src/search/","tests/search/"],"blocked_by":[]}
+```
 
-在目标仓库根目录执行。需要 Python 3.9+ 和 Git，脚本只使用标准库。目录加尾部斜杠，单个文件写完整相对路径。用已确认的目标分支替换 origin/main。
+**#6 实现回答生成**，B 负责基于已确认的契约和模拟检索输出引用。
+
+```duo
+{"paths":["src/answer/","tests/answer/"],"blocked_by":[]}
+```
+
+目录以 / 结尾，文件用完整相对路径，不接受通配符。公共接口由单独任务负责。若 #6 依赖 #5 结束，将其改为 `"blocked_by":[5]`。依赖须完成关闭且已释放预约。
+
+### 3 · 两人各自在项目里领取
+
+| 时机 | A 的 Codex | B 的 Codex |
+|---|---|---|
+| 开始 | `$duo-dev sync` | `$duo-dev sync` |
+| 领取并建分支 | `$duo-dev claim 5` | `$duo-dev claim 6` |
+| 实施 | `$duo-dev work 5` | `$duo-dev work 6` |
+| 进度 | `$duo-dev progress 5 检索通过，待联调` | `$duo-dev progress 6 已接入模拟结果` |
+| 交付前 | `$duo-dev check 5` | `$duo-dev check 6` |
+| 交叉审查 | `$duo-dev review 审查 B 的 PR` | `$duo-dev review 审查 A 的 PR` |
+| 验收后 | `$duo-dev release 5` | `$duo-dev release 6` |
+
+表格里的是发给 Codex 的消息。领取并建分支等价于 `python $D claim 5 --start`。需要干净工作树，会从最新默认分支创建本地 `duo/5`。已有分支或使用其他基线时只执行 `python $D claim 5`，核实后自行切换。不会自动推送业务代码。
+
+### 4 · 观察进度并确认冲突检查生效
+
+A 发布进度后，B 执行 `$duo-dev sync` 应看到 A 的用户名、任务号、预约路径和进度。持续观察可在单独终端运行以下命令，按 Ctrl+C 停止。
 
 ~~~powershell
-python "$HOME/.codex/skills/duo-dev/scripts/check_scope.py" --base origin/main --allow src/search/ tests/search/ docs/search.md
+python $D watch --seconds 120
 ~~~
 
-默认检查从共同祖先到 HEAD 的差异，以及暂存、未暂存和未被忽略的新文件。加 `--committed` 只看已提交差异。跨目录重命名会同时核对旧路径和新路径。不会自动拉取远端，检查前核实目标引用是否最新。
+如果后续任务请求 `src/search/query.py`，快照会显示 `conflicts: ["5"]`。领取会被拒绝，直到 A 完成或移交并释放。检查只覆盖可见的 Git 路径，不能发现所有接口语义冲突。
 
-| 退出码 | 含义 |
+按原有流程提交、推送任务分支并创建 PR。另一人核对契约和真实入口。先合入一个 PR 后，另一个 PR 要基于最新目标重新验证。通过联合验收后再关闭 Issue 并释放预约。
+
+## 命令表
+
+在目标项目根目录使用。以下 N 为同仓库 Issue 编号。
+
+| PowerShell | 作用 |
 |---|---|
-| 0 | 在检查范围内未发现越界 |
-| 1 | 存在范围外路径，逐项核对 |
-| 2 | 参数或 Git 检查失败，不能视为通过 |
+| `python $D sync` 或 `status` | 读取开放任务、预约、依赖、冲突、已推送的分支和 PR，输出 JSON |
+| `python $D watch --seconds 120` | 至少间隔 30 秒轮询，只在变化时打印新快照 |
+| `python $D claim N --start` | 预约，尝试同步负责人，创建并切换本地分支 |
+| `python $D progress N "当前结果和下一步"` | 由负责人发布进度，最多 500 字符，写入共享 Git 历史 |
+| `python $D check N` | 检查负责人、分支、依赖、范围、已提交和未提交改动。默认使用远端最新默认分支 |
+| `python $D board` | 立即将当前状态映射为 GitHub Issue 标签 |
+| `python $D release N` | 释放自己的预约，尝试撤回领取时新增的指派，保留原先预分配 |
 
-脚本不判断业务语义、不检查子模块内部，也不会阻止推送。两人的会话不会自动同步，仍需通过 Git 和任务记录交接。需要强制审批时在目标仓库单独配置分支保护。
+### 同步是怎样工作的
 
-## 仓库内容
+- **实时读取**　sync 每次从 GitHub 读取状态。Skill 在开工、交接和集成前刷新。watch 输出到终端，不会自动唤醒另一个 Codex 会话。未提交的本地文件和未发布的聊天内容不会共享。
+- **预约并发**　duo-state 是独立的 Git 分支，不合入业务分支。两人从同一版本提交时，仅一个不同的子提交能先快进写入。另一人重读并复核，互不重叠的任务可以继续。不要手改、强推或删除此分支。
+- **状态可见性**　Issue assignee 是辅助信息。若写入失败，以预约记录为准。开启 Duo board 后，PR 范围检查完成时、定时（每小时两次）或手动触发标签更新，GitHub 调度可能延迟。标签包含 ready、assigned、claimed、working、blocked、review、integrated 和 attention。
+- **边界**　范围预约面向互信团队，不能物理锁住编辑器。需要强制门禁时，管理员应配置分支保护，将 Duo path reservation 设为必需检查，并要求对方审批。检查只针对当次版本，变更后重新运行。不要在进度或 Issue 中写入密钥、隐私数据或未授权内容。
 
-- [技能指令](skills/duo-dev/SKILL.md)
-- [任务卡、契约和交接示例](skills/duo-dev/references/cards.md)
-- [范围检查脚本](skills/duo-dev/scripts/check_scope.py)
-- 在本仓库运行 `python test_scope.py`，测试使用独立的临时 Git 仓库。
+## 测试与参考
 
+运行 `python -B -m unittest -v`（测试需 Python 3.11+）。测试使用两个独立克隆与临时 Git 远端，模拟 GitHub Issue 和 PR 响应，不会创建真实任务。
+
+- [技能指令](skills/duo-dev/SKILL.md) · [GitHub 详细规则](skills/duo-dev/references/github.md) · [契约和交接示例](skills/duo-dev/references/cards.md)
+- [协调脚本](skills/duo-dev/scripts/duo.py) · [离线范围检查](skills/duo-dev/scripts/check_scope.py) · [工作流模板](skills/duo-dev/assets/)
+- 本项目借鉴 [Matt Pocock Skills](https://github.com/mattpocock/skills) 的规格、任务拆分和测试反馈方法，可独立安装。

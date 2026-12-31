@@ -1,0 +1,35 @@
+name: Test Duo Dev
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Exercise two independent clones and PR validation
+        run: python -B -m unittest -v
+      - name: Read GitHub with a read-only token
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -B - <<'PY'
+          import sys
+          sys.path.insert(0, 'skills/duo-dev/scripts')
+          import duo
+          repo = duo.repo_name()
+          for resource in ('issues', 'pulls', 'labels'):
+              rows = duo.api(f'repos/{repo}/{resource}?per_page=100', pages=True)
+              print(resource, len(rows))
+          print('Task branch count:', len(duo.heads(duo.Ledger())))
+          PY

@@ -1,0 +1,26 @@
+name: Duo scope
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+jobs:
+  check:
+    name: Duo path reservation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - name: Bootstrap when the target branch has no checker yet
+        if: hashFiles('.github/duo/duo.py') == ''
+        run: echo "::notice::No checker on the base branch yet. Scope not checked."
+      - name: Verify reservation against the PR diff
+        if: hashFiles('.github/duo/duo.py') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/duo/duo.py ci
