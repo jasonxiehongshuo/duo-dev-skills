@@ -1,5 +1,7 @@
 # Duo Dev
 
+**简体中文** · [English](README.en.md) · [v2.1 更新与迁移](#从旧版升级)
+
 **两个人，各用一个 Codex，共享一份 GitHub 任务进度。**
 
 [![Tests](https://github.com/jasonxiehongshuo/duo-dev-skills/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jasonxiehongshuo/duo-dev-skills/actions/workflows/tests.yml)
@@ -36,7 +38,7 @@ B 可以继续做 #2，或者与 A 商量如何拆分 #1。双方都不需要把
 1. **两人各安装一次**，把下面的消息发给 Codex。已安装过旧版请先看[升级说明](#安装与升级)。
 
    ~~~text
-   请用 $skill-installer 安装 https://github.com/jasonxiehongshuo/duo-dev-skills/tree/v2.0.0/skills/duo-dev
+   请用 $skill-installer 安装 https://github.com/jasonxiehongshuo/duo-dev-skills/tree/v2.1.0/skills/duo-dev
    ~~~
 
 2. **一人初始化一次**，在你们自己的项目根目录发出 `$duo-dev init 只创建共享预约分支`。如需 PR 检查或自动标签，请按[初始化](#初始化)选择对应模式。
@@ -54,7 +56,7 @@ B 可以继续做 #2，或者与 A 商量如何拆分 #1。双方都不需要把
 
 **第一次使用**　[安装与升级](#安装与升级) → [准备项目](#准备项目) → [初始化](#初始化) → [第一次合作](#第一次合作) → [交叉审查与合并](#交叉审查与合并) → [验收与释放](#验收与释放)
 
-**已经装好**　[每日操作](#每日操作) · [命令表](#命令表) · [常见问题](#常见问题) · [v2.0.0 下载](https://github.com/jasonxiehongshuo/duo-dev-skills/releases/tag/v2.0.0)
+**已经装好**　[每日操作](#每日操作) · [命令表](#命令表) · [常见问题](#常见问题) · [v2.1.0 下载](https://github.com/jasonxiehongshuo/duo-dev-skills/releases/tag/v2.1.0)
 
 > **先分清两个仓库。** 从本仓库安装技能。初始化、建 Issue、领任务、推代码都在你们共同开发的项目里完成。业务代码和进度只需提交到自己的项目。
 
@@ -85,11 +87,11 @@ B 可以继续做 #2，或者与 A 商量如何拆分 #1。双方都不需要把
 复制到各自的 **Codex 对话框**：
 
 ~~~text
-请用 $skill-installer 安装 https://github.com/jasonxiehongshuo/duo-dev-skills/tree/v2.0.0/skills/duo-dev
+请用 $skill-installer 安装 https://github.com/jasonxiehongshuo/duo-dev-skills/tree/v2.1.0/skills/duo-dev
 如果已有旧版，请先把旧目录备份到技能搜索路径之外，保留本地修改，再安装。安装后检查 SKILL.md 和 scripts/duo.py 是否可用。
 ~~~
 
-重新打开 Codex 会话。若手动安装，下载 [v2.0.0 源码](https://github.com/jasonxiehongshuo/duo-dev-skills/archive/refs/tags/v2.0.0.zip)，把完整的 `skills/duo-dev` 文件夹放入 `$CODEX_HOME/skills/`，默认位置为 `~/.codex/skills/duo-dev/`。脚本、参考文档和工作流模板需要一起保留。
+重新打开 Codex 会话。若手动安装，下载 [v2.1.0 源码](https://github.com/jasonxiehongshuo/duo-dev-skills/archive/refs/tags/v2.1.0.zip)，把完整的 `skills/duo-dev` 文件夹放入 `$CODEX_HOME/skills/`，默认位置为 `~/.codex/skills/duo-dev/`。脚本、参考文档和工作流模板需要一起保留。
 
 ### 两人分别验证
 
@@ -112,6 +114,30 @@ python3 "$D" --help
 ~~~
 
 下文的 `python $D` 在 macOS / Linux 上相应换为 `python3 "$D"`。
+
+## 从旧版升级
+
+先让两台电脑都安装 v2.1.0。工作流模板随技能分发，已有项目里的副本需要一位维护者单独更新。若只使用基础预约模式，原 `duo-state` 无需迁移。
+
+在干净的项目配置分支执行下列命令。已有 PR 校验但未使用自动标签的项目，将 `--board` 换成 `--ci`。
+
+~~~powershell
+python $D init --board --upgrade
+git diff -- .github
+python $D doctor
+~~~
+
+升级只自动替换与原始 v2.0 模板匹配的文件。遇到自行修改的文件会停止，请比较后手动合并。通过现有项目的审批流程合入默认分支；若已强制要求 `duo/N`，先为这次配置变更创建任务并预约生成文件。其他开发者再同步默认分支。
+
+**v2.1 新增的操作**
+
+| 命令 | 适用场景 |
+|---|---|
+| `python $D hook` | 在当前克隆安装可选的 pre-commit 钩子，在 duo/N 分支执行联网范围检查。会检查整个工作树，包括未暂存文件。保留现有钩子和自定义 hooksPath |
+| `python $D hook --remove` | 移除 Duo 安装的钩子。移动 Python 或技能目录前先移除，之后重新安装 |
+| `python $D doctor` | 查看默认分支保护标记和仓库规则入口。仍需人工核对必需检查与审批人数 |
+| `python $D watch --bell` | 监控数据变化，在支持的终端发出提示音。不会向另一个 AI 会话发送指令 |
+| `python $D recover 5 --owner alice --revision 完整版本号` | 仅仓库管理员在交接确认后回收遗留预约。替换为 `sync` 返回的完整 revision 和实际 owner。版本变化则停止，重新核对。回收后检查 Issue 原负责人与在途 PR |
 
 ## 准备项目
 
@@ -417,11 +443,19 @@ python $D sync
 | 已实现了什么、需要谁配合 | `reservation.progress`、`branch_head`、`prs` 和 PR 测试记录 |
 | 是否已经结案 | Issue 的关闭状态和剩余预约。已关闭且已释放的任务不再出现在快照中 |
 
-启用 Duo board 后，工作流在 Duo scope 完成时、按计划每小时两次或手动触发时刷新标签。调度可能延迟。标签有 `ready`、`assigned`、`claimed`、`working`、`blocked`、`review`、`integrated` 和 `attention`，统一带 `duo:` 前缀。`integrated` 表示已合并，仍需确认验收。
+启用 Duo board 后，领取、进度、释放和回收会尝试主动触发标签刷新。Issue 事件、PR 关闭、范围检查完成和每小时两次的计划任务也会触发同步。需要工作流的 Checks 和 Commit statuses 读取权限、Issues 写入权限，以及发起工作流运行的权限。调度存在延迟，命令若报告刷新失败，请先查看 `sync`，再运行 `board`。标签使用 `duo:` 前缀。
+
+| 状态 | 如何处理 |
+|---|---|
+| ready / assigned / blocked | 可领取、已预分配或存在冲突与依赖 |
+| claimed / working | 已预约或正在开发 |
+| checking / ci-failed | 当前 PR 提交还没有可用结论，或已有检查失败。不要合并 |
+| review / integrated | 可审查或已合并。仍需人工验收 |
+| attention | 检查结果不可读、范围变化或其他需要核对的异常 |
 
 ## 实测与限制
 
-在一个独立的 GitHub 私有仓库中，用同一账号的两个独立克隆跑过 v2.0.0。测试使用真实的 Git 推送、Issues、PR 和 Actions。以下是这次运行的结果，**没有验证两个不同账号之间的审批权限**。
+在一个独立的 GitHub 私有仓库中，用同一账号的两个独立克隆跑过 v2.1.0。测试使用真实的 Git 推送、Issues、PR 和 Actions。以下是这次运行的结果，**没有验证两个不同账号之间的审批权限**。
 
 | 测试 | 结果 |
 |---|---|
@@ -433,8 +467,8 @@ python $D sync
 
 **排查时按这个顺序判断**
 
-1. **看预约，再看标签。** 实测中，前置任务释放后，联调任务仍短暂显示 `duo:blocked`，此时领取已经成功。先执行 `sync`。如需立即刷新标签，运行 `python $D board`。已关闭且已释放的 Issue 不再刷新，可能保留旧标签。
-2. **看 PR 具体检查结果。** 即使范围检查失败，任务仍可能显示 `duo:review`。它只表示已有待审查 PR。要阻止失败的 PR 合并，请由仓库管理员启用必需检查。
+1. **看预约，再看标签。** 实测前置任务释放后，联调任务的标签由 `blocked` 更新为 `ready`。标签是异步副本，已关闭且已释放的任务可能保留上一次的标签。
+2. **核对 PR 当前提交。** 测试中，故意越界的 PR 在 `sync` 和 GitHub 上都显示 `ci-failed`。检查状态来自当前提交的 Checks 和 Commit Status API，不能替代 GitHub 的合并规则。请把 Duo path reservation 配为必需检查。
 3. **看实际验收证据。** 预约检查只能比对路径。两个实现即使都没越界，也可能对返回字段或错误处理有不同理解。至少从对方的干净工作目录跑一次真实组合测试。
 
 [预约协议与异常恢复](skills/duo-dev/references/github.md) · [公开仓库的自动化测试记录](https://github.com/jasonxiehongshuo/duo-dev-skills/actions/workflows/tests.yml)

@@ -1,5 +1,9 @@
 name: Duo board
 on:
+  issues:
+    types: [opened, edited, closed, reopened, assigned, unassigned]
+  pull_request:
+    types: [closed]
   workflow_dispatch:
   workflow_run:
     workflows: ["Duo scope"]
@@ -8,6 +12,8 @@ on:
     - cron: '12,42 * * * *'
 permissions:
   contents: read
+  checks: read
+  statuses: read
   issues: write
   pull-requests: read
 concurrency:
